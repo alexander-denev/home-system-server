@@ -12,6 +12,9 @@ services:
             - "443:443" # Public HTTPS Port
             - "8080:81" # Admin Web Interface Port
         restart: unless-stopped
+        configs:
+            - source: proxyman_logrotate
+              target: /etc/logrotate.d/nginx-proxy-manager
         volumes:
             - ${STACK_DIR}/proxyman/data:/data
             - ${STACK_DIR}/proxyman/letsencrypt:/etc/letsencrypt
@@ -188,3 +191,43 @@ configs:
                 enabled: false
             reverseGeocoding:
                 enabled: false
+
+    proxyman_logrotate:
+        content: |
+            /data/logs/*_access.log /data/logs/*/access.log {
+                su npm npm
+                create 0644
+                weekly
+                rotate ${PROXYMAN_LOG_RETENTION_WEEKS}
+                missingok
+                notifempty
+                compress
+                sharedscripts
+                postrotate
+                kill -USR1 `cat /run/nginx/nginx.pid 2>/dev/null` 2>/dev/null || true
+                endscript
+            }
+
+            /data/logs/*_error.log /data/logs/*/error.log {
+                su npm npm
+                create 0644
+                weekly
+                rotate ${PROXYMAN_LOG_RETENTION_WEEKS}
+                missingok
+                notifempty
+                compress
+                sharedscripts
+                postrotate
+                kill -USR1 `cat /run/nginx/nginx.pid 2>/dev/null` 2>/dev/null || true
+                endscript
+            }
+
+            /data/logs/backend.log {
+                su npm npm
+                size 10M
+                rotate 5
+                missingok
+                notifempty
+                compress
+                copytruncate
+            }
